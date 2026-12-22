@@ -1,12 +1,14 @@
 const total = 151;
 let current = 0;
 let timer = null;
+let transitionTimer = null;
 const stage = document.querySelector('#stage');
 const images = [document.querySelector('#img1'), document.querySelector('#img2'), document.querySelector('#img3')];
 const missing = new Set();
 const music = document.querySelector('#music');
 const pad = n => String(n).padStart(3, '0');
 const nextBatch = () => current + 3 >= total ? 0 : current + 3;
+const exitDuration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 380;
 const coverImages = document.querySelectorAll('.collage .photo img');
 const photoNumbers = Array.from({ length: total }, (_, index) => index + 1);
 
@@ -19,21 +21,42 @@ for (let index = 0; index < coverImages.length; index++) {
 function show(index) {
   current = (index + total) % total;
   const count = Math.min(3, total - current);
+  const wasActive = stage.classList.contains('active');
+  clearTimeout(transitionTimer);
   stage.classList.add('active');
-  images.forEach((img, slot) => {
-    const number = current + slot + 1;
-    img.parentElement.style.display = slot < count ? 'block' : 'none';
-    if (slot < count) {
-      const url = `photos/${pad(number)}.jpg`;
-      img.onerror = () => { missing.add(number); img.removeAttribute('src'); img.parentElement.classList.add('unavailable'); img.parentElement.dataset.label = `FOTO ${pad(number)} · AÑADIR A /PHOTOS`; };
-      img.onload = () => img.parentElement.classList.remove('unavailable');
-      img.src = url;
+  const render = () => {
+    images.forEach((img, slot) => {
+      const frame = img.parentElement;
+      frame.classList.remove('is-entering', 'is-exiting');
+      frame.style.display = slot < count ? 'block' : 'none';
+      if (slot < count) {
+        const number = current + slot + 1;
+        const url = `photos/${pad(number)}.jpg`;
+        img.onerror = () => { missing.add(number); img.removeAttribute('src'); frame.classList.add('unavailable'); frame.dataset.label = `FOTO ${pad(number)} · AÑADIR A /PHOTOS`; };
+        img.onload = () => frame.classList.remove('unavailable');
+        img.src = url;
+        frame.classList.add('is-entering');
+      }
+    });
+    document.querySelector('#counter').innerHTML = `${String(current + 1).padStart(2, '0')} <i>/ ${total}</i>`;
+    document.querySelector('#bar').style.width = `${((current + count) / total) * 100}%`;
+    document.querySelector('#date-label').textContent = `RECUERDO ${pad(current + 1)} — ${pad(current + count)}`;
+    document.querySelector('#status').textContent = `RECUERDOS ${pad(current + 1)} — ${pad(current + count)} DE ${total}`;
+  };
+
+  if (!wasActive) {
+    render();
+    return;
+  }
+
+  images.forEach(img => {
+    const frame = img.parentElement;
+    if (frame.style.display === 'block') {
+      frame.classList.remove('is-entering', 'is-exiting');
+      frame.classList.add('is-exiting');
     }
   });
-  document.querySelector('#counter').innerHTML = `${String(current + 1).padStart(2, '0')} <i>/ ${total}</i>`;
-  document.querySelector('#bar').style.width = `${((current + count) / total) * 100}%`;
-  document.querySelector('#date-label').textContent = `RECUERDO ${pad(current + 1)} — ${pad(current + count)}`;
-  document.querySelector('#status').textContent = `RECUERDOS ${pad(current + 1)} — ${pad(current + count)} DE ${total}`;
+  transitionTimer = setTimeout(render, exitDuration);
 }
 function setPlaying(on) {
   clearInterval(timer);
