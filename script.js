@@ -6,11 +6,25 @@ const stage = document.querySelector('#stage');
 const images = [document.querySelector('#img1'), document.querySelector('#img2'), document.querySelector('#img3')];
 const missing = new Set();
 const music = document.querySelector('#music');
+const soundButton = document.querySelector('#sound');
+const soundState = document.querySelector('#sound-state');
 const pad = n => String(n).padStart(3, '0');
 const nextBatch = () => current + 3 >= total ? 0 : current + 3;
 const exitDuration = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 380;
 const coverImages = document.querySelectorAll('.collage .photo img');
 const photoNumbers = Array.from({ length: total }, (_, index) => index + 1);
+
+function setSoundState(state, active) {
+  soundState.textContent = state;
+  soundButton.classList.toggle('active', active);
+}
+function playMusic() {
+  music.play().then(() => setSoundState('ON', true)).catch(() => setSoundState('SIN PISTA', false));
+}
+function pauseMusic() {
+  music.pause();
+  setSoundState('OFF', false);
+}
 
 for (let index = 0; index < coverImages.length; index++) {
   const randomIndex = index + Math.floor(Math.random() * (photoNumbers.length - index));
@@ -68,12 +82,17 @@ function setPlaying(on) {
 }
 document.querySelector('#start').addEventListener('click', () => {
   show(0); setPlaying(true); document.querySelector('#galeria').scrollIntoView({ behavior: 'smooth' });
-  music.play().then(() => document.querySelector('#sound-state').textContent = 'ON').catch(() => {});
+  playMusic();
 });
-document.querySelector('#toggle').addEventListener('click', () => setPlaying(!timer));
+document.querySelector('#toggle').addEventListener('click', () => {
+  const on = !timer;
+  setPlaying(on);
+  if (on) playMusic();
+  else pauseMusic();
+});
 document.querySelector('#next').addEventListener('click', () => { show(stage.classList.contains('active') ? nextBatch() : 0); setPlaying(false); });
 document.querySelector('#prev').addEventListener('click', () => { show(Math.max(0, current - 3)); setPlaying(false); });
-document.querySelector('#sound').addEventListener('click', async () => {
-  if (music.paused) { try { await music.play(); document.querySelector('#sound-state').textContent = 'ON'; document.querySelector('#sound').classList.add('active'); } catch { document.querySelector('#sound-state').textContent = 'SIN PISTA'; } }
-  else { music.pause(); document.querySelector('#sound-state').textContent = 'OFF'; document.querySelector('#sound').classList.remove('active'); }
+soundButton.addEventListener('click', () => {
+  if (music.paused) playMusic();
+  else pauseMusic();
 });
